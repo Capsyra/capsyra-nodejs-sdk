@@ -1,0 +1,38 @@
+{
+  "name": "capsyra-nodejs-sdk",
+  "version": "0.1.0",
+  "description": "Node.js SDK for the Capsyra REST API — OAuth2 login, OmniCapsules, file upload/download and tag management.",
+  "homepage": "https://github.com/ideahouse-be/capsyra-nodejs-sdk#readme",
+  "bugs": {
+    "url": "https://github.com/ideahouse-be/capsyra-nodejs-sdk/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ideahouse-be/capsyra-nodejs-sdk.git"
+  },
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "files": [
+    "dist/src"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "compile": "tsc",
+    "build": "tsc",
+    "clean": "gts clean",
+    "lint": "gts lint",
+    "fix": "gts fix",
+    "prepare": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^22.12.0",
+    "gts": "^6.0.2",
+    "typescript": "^5.7.3"
+  },
+  "dependencies": {}
+}
