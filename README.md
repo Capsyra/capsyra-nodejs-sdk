@@ -226,28 +226,6 @@ same file version again.
   (or reused, if one is already in flight) via `files.requestDownload()`.
 - `GET /omnicapsule/{id}` returning 404 doesn't distinguish "doesn't exist"
   from "exists but you can't see it" — both cases resolve to `null` here.
-- `PUT /omnicapsule` persists the request body verbatim for ACCOUNT_OWNER+
-  callers (a body without `policy.replicas` is rejected outright), but only
-  applies `name`/`description`/`externalReference` on top of the stored item
-  for lower roles. `omniCapsules.update()` works around this by always
-  fetching the current object first and sending it back with your changes
-  merged in — verified against both code paths.
-- `GET /omnicapsule/{id}/files/{versionId}` does not actually filter
-  server-side despite the path segment — it returns every file version in the
-  capsule, in no guaranteed order. `files.get()` searches the full response
-  for the matching `versionId` rather than assuming it's the only (or first)
-  entry — confirmed necessary by testing, not a hypothetical.
-- `GET /omnicapsule?count=1` (i.e. `omniCapsules.count()`) currently throws a
-  500 in the backend (`items.filter is not a function`) — the controller
-  doesn't handle the count-mode response shape for this endpoint. This is a
-  backend bug, not something the SDK can work around; `files.list()`'s count
-  mode is unaffected.
-- OTP requirements differ by grant type, not just by role: `files.deprecate`,
-  `files.updateExpiry`, and `omniCapsules.deprecate` skip the OTP check
-  entirely for `client_credentials` callers (only human sessions below ADMIN
-  need `otpToken`), while `users.oauthClients.create`/`delete` hard-block
-  `client_credentials` callers outright (403) regardless of `otpToken` —
-  provisioning credentials always requires an interactive 2FA session.
 
 ## Building from source
 
