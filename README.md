@@ -130,9 +130,10 @@ await client.omniCapsules.reopen(capsule.id!);
   `retention` wins.
 - `update()` changes only the fields you pass (`PUT /omnicapsule/{id}`): a
   field left out keeps its value, `null` clears `description` or
-  `externalReference`, and `name` can't be emptied. Below ADMIN, only `name`,
-  `description` and `externalReference` can be changed; the API answers 400
-  to any other field.
+  `externalReference`, and `name` can't be emptied. It sends only `name`,
+  `description` and `externalReference`, the fields a caller below ADMIN may
+  change, even when given a whole capsule. The SDK has no typed way to change
+  the other fields an ADMIN may change.
 
 ## Files: upload, list, filter, tags, expiry, deprecate
 
@@ -243,15 +244,24 @@ same file version again.
 0.2.0 has breaking changes, and needs a Capsyra API that has
 `PUT /omnicapsule/{id}`:
 
-- `omniCapsules.update(id, changes)` now sends only `changes` to
-  `PUT /omnicapsule/{id}`, instead of reading the capsule and sending all of
-  it back to `PUT /omnicapsule` (which now answers 400). A capsule that
-  doesn't exist or that you can't see throws a `CapsyraApiError` with status
-  404, no longer a plain `Error`.
+- `omniCapsules.update(id, changes)` now sends `PUT /omnicapsule/{id}` with
+  only `name`, `description` and `externalReference` from `changes`, instead
+  of reading the capsule and sending all of it back to `PUT /omnicapsule`
+  (which now answers 400). Other fields in `changes` are left out. A capsule
+  that doesn't exist or that you can't see throws a `CapsyraApiError` with
+  status 404, no longer a plain `Error`.
+- **Against an API without `PUT /omnicapsule/{id}`, `update()` throws that
+  same 404.** Upgrade the SDK only once the API has it.
 - `CreateOmniCapsuleInput.name` is required.
 - `description` and `externalReference` can be `null`, on a capsule and in
   `update()`.
-- `policy.retention` (ISO 8601 period) is new and preferred over `policy.ttl`.
+- `policy.retention` is new and preferred over `policy.ttl`. It is typed
+  `Retention` (`"P10Y"`, `"P18M"`), so a plain `string` needs checking or a
+  cast. A capsule's `policy` is now `OmniCapsulePolicy`, in which `retention`
+  and `ttl` are always set.
+- `omniCapsules.get`, `update`, `deprecate`, `close` and `reopen` throw a
+  `TypeError` for an id that isn't a positive integer, before sending
+  anything.
 
 ## Building from source
 
@@ -259,5 +269,9 @@ same file version again.
 npm install
 npm run compile   # tsc -> dist/
 npm run lint
-npm test          # compiles, then runs test/ with node:test
+npm test          # cleans, compiles, then runs the test files named in package.json
 ```
+
+`npm test` names each compiled test file rather than a glob or directory: a
+glob needs Node 21, and a directory makes Node 22 also run the emitted `.d.ts`
+files. Add a new test file to the `test` script.

@@ -1,4 +1,5 @@
 import {HttpClient} from '../http/HttpClient';
+import {pathId} from '../http/pathId';
 import {buildListQuery} from '../http/query';
 import {
   CountResult,
@@ -15,6 +16,19 @@ import {
 
 function otpHeaders(options?: OtpOptions): Record<string, string> | undefined {
   return options?.otpToken ? {'X-OTP-Token': options.otpToken} : undefined;
+}
+
+/**
+ * Only the fields `UpdateOmniCapsuleInput` names. TypeScript also accepts a
+ * whole `OmniCapsule` for it, whose other fields the API refuses below ADMIN
+ * and, for an ADMIN, writes back as they were read (reopening a capsule closed
+ * since). `undefined` fields drop out when the body is serialized; `null` stays.
+ */
+function updatableFields(
+  changes: UpdateOmniCapsuleInput,
+): UpdateOmniCapsuleInput {
+  const {name, description, externalReference} = changes;
+  return {name, description, externalReference};
 }
 
 export class OmniCapsulesResource {
@@ -57,25 +71,30 @@ export class OmniCapsulesResource {
 
   /** Returns `null` if not found, or if found but not visible to the caller. */
   async get(id: number): Promise<OmniCapsule | null> {
-    return this.http.getOrNull<OmniCapsule>(`/omnicapsule/${id}`);
+    return this.http.getOrNull<OmniCapsule>(`/omnicapsule/${pathId(id)}`);
   }
 
   /**
    * Changes only the fields in `changes` (`PUT /omnicapsule/{id}`): a field
    * left out keeps its value, `null` clears `description` or
-   * `externalReference`, and `name` can't be emptied. Below ADMIN, only
-   * `name`, `description` and `externalReference` may be sent; the API
-   * answers 400 to any other field. Resolves to the updated OmniCapsule.
+   * `externalReference`, and `name` can't be emptied. Only `name`,
+   * `description` and `externalReference` are sent, the fields a caller below
+   * ADMIN may change; anything else in `changes` is left out of the request.
+   * Resolves to the updated OmniCapsule.
+   *
    * Throws a `CapsyraApiError` with status 404 if the capsule doesn't exist
-   * or isn't visible to the caller.
+   * or isn't visible to the caller, and also against an API that predates
+   * `PUT /omnicapsule/{id}`.
    */
   async update(
     id: number,
     changes: UpdateOmniCapsuleInput,
   ): Promise<OmniCapsule> {
-    return this.http.requestJson<OmniCapsule>('PUT', `/omnicapsule/${id}`, {
-      body: changes,
-    });
+    return this.http.requestJson<OmniCapsule>(
+      'PUT',
+      `/omnicapsule/${pathId(id)}`,
+      {body: updatableFields(changes)},
+    );
   }
 
   /**
@@ -87,7 +106,7 @@ export class OmniCapsulesResource {
   async deprecate(id: number, options?: OtpOptions): Promise<MessageResult> {
     return this.http.requestJson<MessageResult>(
       'DELETE',
-      `/omnicapsule/${id}/deprecate`,
+      `/omnicapsule/${pathId(id)}/deprecate`,
       {
         headers: otpHeaders(options),
       },
@@ -97,14 +116,14 @@ export class OmniCapsulesResource {
   async close(id: number): Promise<MessageResult> {
     return this.http.requestJson<MessageResult>(
       'DELETE',
-      `/omnicapsule/${id}/close`,
+      `/omnicapsule/${pathId(id)}/close`,
     );
   }
 
   async reopen(id: number): Promise<MessageResult> {
     return this.http.requestJson<MessageResult>(
       'POST',
-      `/omnicapsule/${id}/reopen`,
+      `/omnicapsule/${pathId(id)}/reopen`,
     );
   }
 }

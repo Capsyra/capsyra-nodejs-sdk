@@ -13,6 +13,14 @@ export interface CapsuleReplica {
   policy: PolicyReference;
 }
 
+/**
+ * An ISO 8601 period of 1 to 999 whole years or months, e.g. `"P10Y"` or
+ * `"P18M"`. The type rules out other units and shapes ("10Y", "P10D"); the API
+ * answers 400 to what it can't (a count of 0, over 999, or not whole).
+ */
+export type Retention = `P${number}${'Y' | 'M'}`;
+
+/** A capsule's policy as sent on create. */
 export interface CapsulePolicy {
   /** Capsule-level policies — each must resolve to a Policy with `forReplica: false`. */
   policies?: PolicyReference[];
@@ -20,13 +28,11 @@ export interface CapsulePolicy {
   replicas?: CapsuleReplica[];
   region: Region;
   /**
-   * How long new file versions uploaded to this capsule are kept: an ISO 8601
-   * period of 1 to 999 whole years or months, e.g. `"P10Y"` or `"P18M"`.
-   * Anything else answers 400. A capsule created with neither `retention` nor
-   * `ttl` gets `"P5Y"`. When both are sent, `retention` wins and `ttl` is
-   * ignored. Capsules returned by the API carry both.
+   * How long new file versions uploaded to this capsule are kept. A capsule
+   * created with neither `retention` nor `ttl` gets `"P5Y"`. When both are
+   * sent, `retention` wins and `ttl` is ignored.
    */
-  retention?: string;
+  retention?: Retention;
   /**
    * `retention` in seconds. Only accepted in whole months of 2,628,000 s (1/12
    * of 365 days, so a year is 31,536,000 s), at most 999 months or 999 years;
@@ -34,6 +40,12 @@ export interface CapsulePolicy {
    * `retention`.
    */
   ttl?: number;
+}
+
+/** A capsule's policy as the API returns it: `retention` and `ttl` are always set. */
+export interface OmniCapsulePolicy extends CapsulePolicy {
+  retention: Retention;
+  ttl: number;
 }
 
 export interface OmniCapsule {
@@ -54,7 +66,7 @@ export interface OmniCapsule {
   private: boolean;
   isClosed: boolean;
   doNotBill: boolean;
-  policy: CapsulePolicy;
+  policy: OmniCapsulePolicy;
   /** Only populated by resource methods that explicitly say so — not by `get()`. */
   files?: Record<string, FileVersion[]>;
   creator?: UserBasic;
@@ -106,7 +118,8 @@ export interface CreateOmniCapsuleInput {
 /**
  * The fields to change with `omniCapsules.update()`. A field left out (or
  * `undefined`) keeps its stored value. These are the only fields a caller below
- * ADMIN may send: the API answers 400 to any other.
+ * ADMIN may send, so `update()` sends only these, even when given a whole
+ * `OmniCapsule`.
  */
 export interface UpdateOmniCapsuleInput {
   /** Can't be emptied: an empty or blank name answers 400. */
