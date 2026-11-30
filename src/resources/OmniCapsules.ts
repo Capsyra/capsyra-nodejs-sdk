@@ -20,7 +20,11 @@ function otpHeaders(options?: OtpOptions): Record<string, string> | undefined {
 export class OmniCapsulesResource {
   constructor(private readonly http: HttpClient) {}
 
-  /** Requires at least one replica in `input.policy` — see `CreateOmniCapsuleInput`. */
+  /**
+   * Requires a non-empty `name` and at least one replica in `input.policy` —
+   * see `CreateOmniCapsuleInput`. Without `policy.retention` or `policy.ttl`
+   * the capsule keeps its files for 5 years (`"P5Y"`).
+   */
   async create(input: CreateOmniCapsuleInput): Promise<OmniCapsule> {
     return this.http.requestJson<OmniCapsule>('POST', '/omnicapsule', {
       body: input,
@@ -57,25 +61,20 @@ export class OmniCapsulesResource {
   }
 
   /**
-   * `PUT /omnicapsule` behaves differently depending on the caller's role:
-   * for ACCOUNT_OWNER and above it persists the request body verbatim
-   * (including `policy` — a body missing `policy.replicas` is rejected with
-   * "At least one replica must be provided"), while for lower roles it only
-   * ever applies `name`/`description`/`externalReference` on top of the
-   * stored item. To behave like a real partial update either way, this
-   * fetches the current OmniCapsule first and sends the full object back
-   * with `input` merged on top.
+   * Changes only the fields in `changes` (`PUT /omnicapsule/{id}`): a field
+   * left out keeps its value, `null` clears `description` or
+   * `externalReference`, and `name` can't be emptied. Below ADMIN, only
+   * `name`, `description` and `externalReference` may be sent; the API
+   * answers 400 to any other field. Resolves to the updated OmniCapsule.
+   * Throws a `CapsyraApiError` with status 404 if the capsule doesn't exist
+   * or isn't visible to the caller.
    */
   async update(
     id: number,
-    input: UpdateOmniCapsuleInput,
+    changes: UpdateOmniCapsuleInput,
   ): Promise<OmniCapsule> {
-    const current = await this.get(id);
-    if (!current) {
-      throw new Error(`OmniCapsule ${id} not found.`);
-    }
-    return this.http.requestJson<OmniCapsule>('PUT', '/omnicapsule', {
-      body: {...current, ...input},
+    return this.http.requestJson<OmniCapsule>('PUT', `/omnicapsule/${id}`, {
+      body: changes,
     });
   }
 

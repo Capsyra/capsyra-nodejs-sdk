@@ -103,10 +103,10 @@ app) for this call — pass it as `{otpToken: '123456'}` in a second argument.
 const policies = await client.policies.list();
 
 const capsule = await client.omniCapsules.create({
-  name: 'Invoices 2026',
+  name: 'Invoices 2026', // required
   policy: {
     region: Region.EU_BE,
-    ttl: 60 * 60 * 24 * 365,
+    retention: 'P10Y', // "P5Y" if left out
     policies: [{id: capsuleLevelPolicy.id}],
     replicas: [{policy: {id: replicaLevelPolicy.id}}],
   },
@@ -114,14 +114,25 @@ const capsule = await client.omniCapsules.create({
 
 await client.omniCapsules.list({filter: {name: 'Invoices'}, orderBy: '-createdDate'});
 await client.omniCapsules.get(capsule.id!); // null if not found (or not visible to you)
-await client.omniCapsules.update(capsule.id!, {description: 'Updated'});
+await client.omniCapsules.update(capsule.id!, {description: 'Updated', externalReference: null});
 await client.omniCapsules.deprecate(capsule.id!); // closes it AND expires every file in it
 await client.omniCapsules.close(capsule.id!);
 await client.omniCapsules.reopen(capsule.id!);
 ```
 
-`policy` requires at least one replica — the API silently duplicates a single
-replica into two, so ask for exactly the redundancy you want up front.
+- `name` is required and can't be empty.
+- `policy` requires at least one replica — the API silently duplicates a
+  single replica into two, so ask for exactly the redundancy you want up front.
+- `policy.retention` is how long files in the capsule are kept: an ISO 8601
+  period of 1 to 999 whole years or months (`"P10Y"`, `"P18M"`), `"P5Y"` when
+  left out. The older `policy.ttl` (seconds) still works but is only accepted
+  in whole months of 2,628,000 s (a year is 31,536,000 s); when both are sent,
+  `retention` wins.
+- `update()` changes only the fields you pass (`PUT /omnicapsule/{id}`): a
+  field left out keeps its value, `null` clears `description` or
+  `externalReference`, and `name` can't be emptied. Below ADMIN, only `name`,
+  `description` and `externalReference` can be changed; the API answers 400
+  to any other field.
 
 ## Files: upload, list, filter, tags, expiry, deprecate
 
@@ -227,10 +238,26 @@ same file version again.
 - `GET /omnicapsule/{id}` returning 404 doesn't distinguish "doesn't exist"
   from "exists but you can't see it" — both cases resolve to `null` here.
 
+## Upgrading from 0.1
+
+0.2.0 has breaking changes, and needs a Capsyra API that has
+`PUT /omnicapsule/{id}`:
+
+- `omniCapsules.update(id, changes)` now sends only `changes` to
+  `PUT /omnicapsule/{id}`, instead of reading the capsule and sending all of
+  it back to `PUT /omnicapsule` (which now answers 400). A capsule that
+  doesn't exist or that you can't see throws a `CapsyraApiError` with status
+  404, no longer a plain `Error`.
+- `CreateOmniCapsuleInput.name` is required.
+- `description` and `externalReference` can be `null`, on a capsule and in
+  `update()`.
+- `policy.retention` (ISO 8601 period) is new and preferred over `policy.ttl`.
+
 ## Building from source
 
 ```bash
 npm install
 npm run compile   # tsc -> dist/
 npm run lint
+npm test          # compiles, then runs test/ with node:test
 ```

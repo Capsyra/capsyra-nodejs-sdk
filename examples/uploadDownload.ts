@@ -23,7 +23,7 @@ async function main() {
     name: 'SDK example capsule',
     policy: {
       region: Region.EU_BE,
-      ttl: 60 * 60 * 24 * 365, // 1 year
+      retention: 'P1Y', // ISO 8601: 1 to 999 whole years or months; "P5Y" if left out
       policies: [{id: capsulePolicy.id}],
       replicas: [{policy: {id: replicaPolicy.id}}],
     },
