@@ -19,16 +19,24 @@ function otpHeaders(options?: OtpOptions): Record<string, string> | undefined {
 }
 
 /**
- * Only the fields `UpdateOmniCapsuleInput` names. TypeScript also accepts a
- * whole `OmniCapsule` for it, whose other fields the API refuses below ADMIN
- * and, for an ADMIN, writes back as they were read (reopening a capsule closed
- * since). `undefined` fields drop out when the body is serialized; `null` stays.
+ * Only the fields `UpdateOmniCapsuleInput` names, and only those set: `null`
+ * stays, `undefined` is left out so the value just read is kept. TypeScript
+ * also accepts a whole `OmniCapsule` for it, whose stale fields would
+ * otherwise overwrite the ones just read: below ADMIN the API answers 400 to
+ * them, and for an ADMIN it writes them (reopening a capsule closed since).
  */
 function updatableFields(
   changes: UpdateOmniCapsuleInput,
 ): UpdateOmniCapsuleInput {
-  const {name, description, externalReference} = changes;
-  return {name, description, externalReference};
+  const fields: UpdateOmniCapsuleInput = {};
+  if (changes.name !== undefined) fields.name = changes.name;
+  if (changes.description !== undefined) {
+    fields.description = changes.description;
+  }
+  if (changes.externalReference !== undefined) {
+    fields.externalReference = changes.externalReference;
+  }
+  return fields;
 }
 
 export class OmniCapsulesResource {
@@ -75,26 +83,32 @@ export class OmniCapsulesResource {
   }
 
   /**
-   * Changes only the fields in `changes` (`PUT /omnicapsule/{id}`): a field
-   * left out keeps its value, `null` clears `description` or
-   * `externalReference`, and `name` can't be emptied. Only `name`,
-   * `description` and `externalReference` are sent, the fields a caller below
-   * ADMIN may change; anything else in `changes` is left out of the request.
-   * Resolves to the updated OmniCapsule.
+   * Reads the capsule, then sends it back to `PUT /omnicapsule` (id in the
+   * body) with `changes` on top. The API skips a field sent with the value it
+   * already has and ignores server-set ones, so only what `changes` changes is
+   * written. `null` clears `description` or `externalReference`; `name` can't
+   * be emptied. Only `name`, `description` and `externalReference` are taken
+   * from `changes`, the fields a caller below ADMIN may change; below ADMIN,
+   * any other changed field answers 400.
    *
-   * Throws a `CapsyraApiError` with status 404 if the capsule doesn't exist
-   * or isn't visible to the caller, and also against an API that predates
-   * `PUT /omnicapsule/{id}`.
+   * A field someone else changes between the read and the write is sent back
+   * with the value read, so it counts as changed: below ADMIN that answers
+   * 400, and for an ADMIN it writes the value read back.
+   *
+   * Throws an `Error` if the capsule doesn't exist or isn't visible to the
+   * caller.
    */
   async update(
     id: number,
     changes: UpdateOmniCapsuleInput,
   ): Promise<OmniCapsule> {
-    return this.http.requestJson<OmniCapsule>(
-      'PUT',
-      `/omnicapsule/${pathId(id)}`,
-      {body: updatableFields(changes)},
-    );
+    const current = await this.get(id);
+    if (!current) {
+      throw new Error(`OmniCapsule ${id} not found.`);
+    }
+    return this.http.requestJson<OmniCapsule>('PUT', '/omnicapsule', {
+      body: {...current, ...updatableFields(changes)},
+    });
   }
 
   /**

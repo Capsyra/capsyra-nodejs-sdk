@@ -128,12 +128,16 @@ await client.omniCapsules.reopen(capsule.id!);
   left out. The older `policy.ttl` (seconds) still works but is only accepted
   in whole months of 2,628,000 s (a year is 31,536,000 s); when both are sent,
   `retention` wins.
-- `update()` changes only the fields you pass (`PUT /omnicapsule/{id}`): a
-  field left out keeps its value, `null` clears `description` or
-  `externalReference`, and `name` can't be emptied. It sends only `name`,
-  `description` and `externalReference`, the fields a caller below ADMIN may
-  change, even when given a whole capsule. The SDK has no typed way to change
-  the other fields an ADMIN may change.
+- `update()` reads the capsule and sends it back to `PUT /omnicapsule` with
+  your changes on top. The API skips fields sent back unchanged, so only what
+  you pass changes: a field left out keeps its value, `null` clears
+  `description` or `externalReference`, and `name` can't be emptied. It takes
+  only `name`, `description` and `externalReference` from what you pass, the
+  fields a caller below ADMIN may change, even from a whole capsule. The SDK
+  has no typed way to change the other fields an ADMIN may change.
+- A field someone else changes between `update()`'s read and write is sent
+  back with the value read, so it counts as a change: below ADMIN the API
+  answers 400, and for an ADMIN it writes that value back.
 
 ## Files: upload, list, filter, tags, expiry, deprecate
 
@@ -241,17 +245,12 @@ same file version again.
 
 ## Upgrading from 0.1
 
-0.2.0 has breaking changes, and needs a Capsyra API that has
-`PUT /omnicapsule/{id}`:
+0.2.0 has breaking changes:
 
-- `omniCapsules.update(id, changes)` now sends `PUT /omnicapsule/{id}` with
-  only `name`, `description` and `externalReference` from `changes`, instead
-  of reading the capsule and sending all of it back to `PUT /omnicapsule`
-  (which now answers 400). Other fields in `changes` are left out. A capsule
-  that doesn't exist or that you can't see throws a `CapsyraApiError` with
-  status 404, no longer a plain `Error`.
-- **Against an API without `PUT /omnicapsule/{id}`, `update()` throws that
-  same 404.** Upgrade the SDK only once the API has it.
+- `omniCapsules.update(id, changes)` still reads the capsule and sends it
+  back to `PUT /omnicapsule`, but takes only `name`, `description` and
+  `externalReference` from `changes`. Before, every field in `changes`
+  overwrote the one read.
 - `CreateOmniCapsuleInput.name` is required.
 - `description` and `externalReference` can be `null`, on a capsule and in
   `update()`.

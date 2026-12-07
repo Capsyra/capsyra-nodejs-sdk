@@ -16,7 +16,7 @@ const storedCapsule: OmniCapsule = {
   name: 'Invoices 2026',
   description: 'Every invoice of 2026',
   capsuleId: 42,
-  externalReference: null,
+  externalReference: 'INV-2026',
   owner: {id: 3, companyName: 'Acme'},
   type: OmniCapsuleType.DIGITAL,
   private: true,
@@ -38,7 +38,7 @@ interface SentRequest {
 
 const realFetch = globalThis.fetch;
 let sent: SentRequest[];
-let reply: () => Response;
+let reply: (request: SentRequest) => Response;
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -62,12 +62,13 @@ beforeEach(() => {
   sent = [];
   reply = () => jsonResponse(200, {id: 7});
   globalThis.fetch = async (input, init) => {
-    sent.push({
+    const request: SentRequest = {
       method: init?.method ?? 'GET',
       url: String(input),
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
-    });
-    return reply();
+    };
+    sent.push(request);
+    return reply(request);
   };
 });
 
@@ -76,8 +77,14 @@ afterEach(() => {
 });
 
 void describe('omniCapsules.update', () => {
-  void it('PUTs only the changes to /omnicapsule/{id}, without reading the capsule first', async () => {
-    reply = () => jsonResponse(200, {id: 7, name: 'Invoices 2027'});
+  /** GET answers `stored`; PUT answers the body it got, as the capsule now stored. */
+  function replyWith(stored: OmniCapsule): void {
+    reply = request =>
+      jsonResponse(200, request.method === 'GET' ? stored : request.body);
+  }
+
+  void it('reads the capsule, then PUTs it back to /omnicapsule with the changes on top', async () => {
+    replyWith(storedCapsule);
 
     const updated = await newClient().omniCapsules.update(7, {
       name: 'Invoices 2027',
@@ -85,54 +92,84 @@ void describe('omniCapsules.update', () => {
       externalReference: null,
     });
 
-    assert.deepEqual(sent, [
-      {
-        method: 'PUT',
-        url: 'https://api.example.test/api/omnicapsule/7',
-        body: {
-          name: 'Invoices 2027',
-          description: null,
-          externalReference: null,
-        },
-      },
-    ]);
-    assert.deepEqual(updated, {id: 7, name: 'Invoices 2027'});
-  });
-
-  void it('sends only name, description and externalReference when given a whole capsule', async () => {
-    // Compiles, as UpdateOmniCapsuleInput has only optional fields. Sent as is,
-    // it would answer 400 below ADMIN, and for an ADMIN write back isClosed,
-    // private and the rest as read here.
-    await newClient().omniCapsules.update(7, {
+    // The id travels in the body, as part of the capsule read.
+    const sentBack = {
       ...storedCapsule,
       name: 'Invoices 2027',
-    });
-
-    assert.deepEqual(sent[0].body, {
-      name: 'Invoices 2027',
-      description: 'Every invoice of 2026',
+      description: null,
       externalReference: null,
-    });
+    };
+    assert.deepEqual(sent, [
+      {
+        method: 'GET',
+        url: 'https://api.example.test/api/omnicapsule/7',
+        body: undefined,
+      },
+      {
+        method: 'PUT',
+        url: 'https://api.example.test/api/omnicapsule',
+        body: sentBack,
+      },
+    ]);
+    assert.deepEqual(updated, sentBack);
   });
 
-  void it('leaves a field set to undefined out of the body, so it keeps its value', async () => {
+  void it('keeps the value read for a field set to undefined', async () => {
+    replyWith(storedCapsule);
+
     await newClient().omniCapsules.update(7, {
       description: undefined,
       externalReference: 'ref-1',
     });
 
-    assert.deepEqual(sent[0].body, {externalReference: 'ref-1'});
+    assert.deepEqual(sent[1].body, {
+      ...storedCapsule,
+      externalReference: 'ref-1',
+    });
   });
 
-  void it('throws a 404 CapsyraApiError for a capsule the caller cannot see', async () => {
+  void it('takes only name, description and externalReference from a whole capsule', async () => {
+    // Closed since the caller read storedCapsule. Its stale isClosed must not
+    // win over the read: below ADMIN that answers 400, and for an ADMIN it
+    // would reopen the capsule.
+    replyWith({...storedCapsule, isClosed: true});
+
+    await newClient().omniCapsules.update(7, {
+      ...storedCapsule,
+      name: 'Invoices 2027',
+    });
+
+    assert.deepEqual(sent[1].body, {
+      ...storedCapsule,
+      isClosed: true,
+      name: 'Invoices 2027',
+    });
+  });
+
+  void it('throws without a PUT when the capsule is missing or not visible', async () => {
     reply = () => jsonResponse(404, {message: 'OmniCapsule not found'});
 
     await assert.rejects(
       newClient().omniCapsules.update(7, {name: 'Renamed'}),
-      (err: unknown) =>
-        err instanceof CapsyraApiError &&
-        err.status === 404 &&
-        err.message === 'OmniCapsule not found',
+      {
+        message: 'OmniCapsule 7 not found.',
+      },
+    );
+    assert.deepEqual(
+      sent.map(request => request.method),
+      ['GET'],
+    );
+  });
+
+  void it('passes on the API refusing a change', async () => {
+    reply = request =>
+      request.method === 'GET'
+        ? jsonResponse(200, storedCapsule)
+        : jsonResponse(400, {message: 'These fields cannot be changed: type'});
+
+    await assert.rejects(
+      newClient().omniCapsules.update(7, {name: 'Renamed'}),
+      (err: unknown) => err instanceof CapsyraApiError && err.status === 400,
     );
   });
 });

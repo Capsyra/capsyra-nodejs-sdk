@@ -118,7 +118,7 @@ export interface CreateOmniCapsuleInput {
 /**
  * The fields to change with `omniCapsules.update()`. A field left out (or
  * `undefined`) keeps its stored value. These are the only fields a caller below
- * ADMIN may send, so `update()` sends only these, even when given a whole
+ * ADMIN may change, so `update()` takes only these, even from a whole
  * `OmniCapsule`.
  */
 export interface UpdateOmniCapsuleInput {
