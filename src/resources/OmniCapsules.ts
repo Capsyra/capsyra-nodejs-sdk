@@ -96,7 +96,8 @@ export class OmniCapsulesResource {
    * 400, and for an ADMIN it writes the value read back.
    *
    * Throws an `Error` if the capsule doesn't exist or isn't visible to the
-   * caller.
+   * caller, and a `CapsyraApiError` with status 403 if the caller may view it
+   * but not edit it.
    */
   async update(
     id: number,
