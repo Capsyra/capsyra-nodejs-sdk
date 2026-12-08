@@ -13,24 +13,51 @@ export interface CapsuleReplica {
   policy: PolicyReference;
 }
 
+/**
+ * An ISO 8601 period of 1 to 999 whole years or months, e.g. `"P10Y"` or
+ * `"P18M"`. The type rules out other units and shapes ("10Y", "P10D"); the API
+ * answers 400 to what it can't (a count of 0, over 999, or not whole).
+ */
+export type Retention = `P${number}${'Y' | 'M'}`;
+
+/** A capsule's policy as sent on create. */
 export interface CapsulePolicy {
   /** Capsule-level policies — each must resolve to a Policy with `forReplica: false`. */
   policies?: PolicyReference[];
   /** Storage replicas — each must resolve to a Policy with `forReplica: true`. */
   replicas?: CapsuleReplica[];
   region: Region;
-  /** Default TTL (in seconds) applied to new file versions uploaded to this capsule. */
+  /**
+   * How long new file versions uploaded to this capsule are kept. A capsule
+   * created with neither `retention` nor `ttl` gets `"P5Y"`. When both are
+   * sent, `retention` wins and `ttl` is ignored.
+   */
+  retention?: Retention;
+  /**
+   * `retention` in seconds. Only accepted in whole months of 2,628,000 s (1/12
+   * of 365 days, so a year is 31,536,000 s), at most 999 months or 999 years;
+   * anything else answers 400. Ignored when `retention` is sent. Prefer
+   * `retention`.
+   */
   ttl?: number;
+}
+
+/** A capsule's policy as the API returns it: `retention` and `ttl` are always set. */
+export interface OmniCapsulePolicy extends CapsulePolicy {
+  retention: Retention;
+  ttl: number;
 }
 
 export interface OmniCapsule {
   id?: number;
   uid?: string;
   name?: string;
-  description?: string;
+  /** `null` once cleared with `update()`, or when it was never set. */
+  description?: string | null;
   /** On-chain token id — `null` until async blockchain registration completes. */
   capsuleId: number | null;
-  externalReference?: string;
+  /** `null` once cleared with `update()`, or when it was never set. */
+  externalReference?: string | null;
   owner: AccountBasic;
   managedBy?: AccountBasic | null;
   pendingManagedBy?: AccountBasic | null;
@@ -39,7 +66,7 @@ export interface OmniCapsule {
   private: boolean;
   isClosed: boolean;
   doNotBill: boolean;
-  policy: CapsulePolicy;
+  policy: OmniCapsulePolicy;
   /** Only populated by resource methods that explicitly say so — not by `get()`. */
   files?: Record<string, FileVersion[]>;
   creator?: UserBasic;
@@ -67,7 +94,8 @@ export interface OmniCapsuleAccess {
 }
 
 export interface CreateOmniCapsuleInput {
-  name?: string;
+  /** Required. An empty or blank name answers 400. */
+  name: string;
   description?: string;
   externalReference?: string;
   /**
@@ -87,10 +115,19 @@ export interface CreateOmniCapsuleInput {
   policy: CapsulePolicy;
 }
 
+/**
+ * The fields to change with `omniCapsules.update()`. A field left out (or
+ * `undefined`) keeps its stored value. These are the only fields a caller below
+ * ADMIN may change, so `update()` takes only these, even from a whole
+ * `OmniCapsule`.
+ */
 export interface UpdateOmniCapsuleInput {
+  /** Can't be emptied: an empty or blank name answers 400. */
   name?: string;
-  description?: string;
-  externalReference?: string;
+  /** `null` clears it. */
+  description?: string | null;
+  /** `null` clears it. */
+  externalReference?: string | null;
 }
 
 export interface OmniCapsuleFilter {
@@ -101,6 +138,9 @@ export interface OmniCapsuleFilter {
   capsuleId?: number;
   externalReference?: string;
   region?: Region;
+  /** ISO 8601 period, e.g. `"P10Y"`. */
+  retention?: string;
+  /** In seconds. */
   ttl?: number;
   isClosed?: boolean;
   doNotBill?: boolean;

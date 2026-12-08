@@ -1,4 +1,5 @@
 import {HttpClient} from '../http/HttpClient';
+import {pathId} from '../http/pathId';
 import {buildListQuery} from '../http/query';
 import {
   CountResult,
@@ -17,10 +18,35 @@ function otpHeaders(options?: OtpOptions): Record<string, string> | undefined {
   return options?.otpToken ? {'X-OTP-Token': options.otpToken} : undefined;
 }
 
+/**
+ * Only the fields `UpdateOmniCapsuleInput` names, and only those set: `null`
+ * stays, `undefined` is left out so the value just read is kept. TypeScript
+ * also accepts a whole `OmniCapsule` for it, whose stale fields would
+ * otherwise overwrite the ones just read: below ADMIN the API answers 400 to
+ * them, and for an ADMIN it writes them (reopening a capsule closed since).
+ */
+function updatableFields(
+  changes: UpdateOmniCapsuleInput,
+): UpdateOmniCapsuleInput {
+  const fields: UpdateOmniCapsuleInput = {};
+  if (changes.name !== undefined) fields.name = changes.name;
+  if (changes.description !== undefined) {
+    fields.description = changes.description;
+  }
+  if (changes.externalReference !== undefined) {
+    fields.externalReference = changes.externalReference;
+  }
+  return fields;
+}
+
 export class OmniCapsulesResource {
   constructor(private readonly http: HttpClient) {}
 
-  /** Requires at least one replica in `input.policy` — see `CreateOmniCapsuleInput`. */
+  /**
+   * Requires a non-empty `name` and at least one replica in `input.policy` —
+   * see `CreateOmniCapsuleInput`. Without `policy.retention` or `policy.ttl`
+   * the capsule keeps its files for 5 years (`"P5Y"`).
+   */
   async create(input: CreateOmniCapsuleInput): Promise<OmniCapsule> {
     return this.http.requestJson<OmniCapsule>('POST', '/omnicapsule', {
       body: input,
@@ -53,29 +79,36 @@ export class OmniCapsulesResource {
 
   /** Returns `null` if not found, or if found but not visible to the caller. */
   async get(id: number): Promise<OmniCapsule | null> {
-    return this.http.getOrNull<OmniCapsule>(`/omnicapsule/${id}`);
+    return this.http.getOrNull<OmniCapsule>(`/omnicapsule/${pathId(id)}`);
   }
 
   /**
-   * `PUT /omnicapsule` behaves differently depending on the caller's role:
-   * for ACCOUNT_OWNER and above it persists the request body verbatim
-   * (including `policy` — a body missing `policy.replicas` is rejected with
-   * "At least one replica must be provided"), while for lower roles it only
-   * ever applies `name`/`description`/`externalReference` on top of the
-   * stored item. To behave like a real partial update either way, this
-   * fetches the current OmniCapsule first and sends the full object back
-   * with `input` merged on top.
+   * Reads the capsule, then sends it back to `PUT /omnicapsule` (id in the
+   * body) with `changes` on top. The API skips a field sent with the value it
+   * already has and ignores server-set ones, so only what `changes` changes is
+   * written. `null` clears `description` or `externalReference`; `name` can't
+   * be emptied. Only `name`, `description` and `externalReference` are taken
+   * from `changes`, the fields a caller below ADMIN may change; below ADMIN,
+   * any other changed field answers 400.
+   *
+   * A field someone else changes between the read and the write is sent back
+   * with the value read, so it counts as changed: below ADMIN that answers
+   * 400, and for an ADMIN it writes the value read back.
+   *
+   * Throws an `Error` if the capsule doesn't exist or isn't visible to the
+   * caller, and a `CapsyraApiError` with status 403 if the caller may view it
+   * but not edit it.
    */
   async update(
     id: number,
-    input: UpdateOmniCapsuleInput,
+    changes: UpdateOmniCapsuleInput,
   ): Promise<OmniCapsule> {
     const current = await this.get(id);
     if (!current) {
       throw new Error(`OmniCapsule ${id} not found.`);
     }
     return this.http.requestJson<OmniCapsule>('PUT', '/omnicapsule', {
-      body: {...current, ...input},
+      body: {...current, ...updatableFields(changes)},
     });
   }
 
@@ -88,7 +121,7 @@ export class OmniCapsulesResource {
   async deprecate(id: number, options?: OtpOptions): Promise<MessageResult> {
     return this.http.requestJson<MessageResult>(
       'DELETE',
-      `/omnicapsule/${id}/deprecate`,
+      `/omnicapsule/${pathId(id)}/deprecate`,
       {
         headers: otpHeaders(options),
       },
@@ -98,14 +131,14 @@ export class OmniCapsulesResource {
   async close(id: number): Promise<MessageResult> {
     return this.http.requestJson<MessageResult>(
       'DELETE',
-      `/omnicapsule/${id}/close`,
+      `/omnicapsule/${pathId(id)}/close`,
     );
   }
 
   async reopen(id: number): Promise<MessageResult> {
     return this.http.requestJson<MessageResult>(
       'POST',
-      `/omnicapsule/${id}/reopen`,
+      `/omnicapsule/${pathId(id)}/reopen`,
     );
   }
 }
