@@ -84,12 +84,12 @@ void describe('an unpaid file version', () => {
     ]);
   });
 
-  void it('is listed with downloadAvailable false', async () => {
+  void it('is returned with downloadAvailable false', async () => {
     reply = () => jsonResponse(200, {'invoice.pdf': [version]});
 
-    const listed = await newClient().files.get(7, 'abc123');
+    const returned = await newClient().files.get(7, 'abc123');
 
-    assert.equal(listed?.downloadAvailable, false);
+    assert.equal(returned?.downloadAvailable, false);
   });
 });
 

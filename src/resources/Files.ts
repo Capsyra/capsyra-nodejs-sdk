@@ -310,8 +310,8 @@ export class FilesResource {
   /**
    * Streams the decrypted bytes for a `ready` download request. Fails if the
    * request isn't `ready` yet, and with a 402 (`isPaymentRequired`) like
-   * `requestDownload`: a request made before the version was held back for
-   * payment doesn't get round it.
+   * `requestDownload`: a request made before the API added this check doesn't
+   * get round it.
    */
   async download(requestId: number): Promise<DownloadedFile> {
     return this.http.requestBinary(`/d/${requestId}`, {root: true});
