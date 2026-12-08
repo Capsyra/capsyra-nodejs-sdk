@@ -293,6 +293,9 @@ export class FilesResource {
    * Creates (or reuses an existing in-flight) download request for this file
    * version. `result.url` is root-relative (e.g. `/d/123`) — pass
    * `result.request.id` to `download()` rather than joining it yourself.
+   *
+   * Throws a `CapsyraApiError` with status 402 (`isPaymentRequired`) while
+   * the version is not paid yet and you are an EXTERNAL user.
    */
   async requestDownload(
     omnicapsuleId: number,
@@ -304,7 +307,12 @@ export class FilesResource {
     );
   }
 
-  /** Streams the decrypted bytes for a `ready` download request. Fails if the request isn't `ready` yet. */
+  /**
+   * Streams the decrypted bytes for a `ready` download request. Fails if the
+   * request isn't `ready` yet, and with a 402 (`isPaymentRequired`) like
+   * `requestDownload`: a request made before the version was held back for
+   * payment doesn't get round it.
+   */
   async download(requestId: number): Promise<DownloadedFile> {
     return this.http.requestBinary(`/d/${requestId}`, {root: true});
   }
@@ -312,6 +320,7 @@ export class FilesResource {
   /**
    * Convenience wrapper: requests a download, polls until it's `ready`
    * (or throws on `failed`/`expired`/timeout), then downloads the bytes.
+   * Passes on the 402 of an unpaid version (`isPaymentRequired`).
    */
   async downloadFile(
     omnicapsuleId: number,

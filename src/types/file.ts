@@ -29,6 +29,8 @@ export interface FileVersion {
   modifiedBy?: UserBasic;
   createdDate?: string;
   modifiedDate?: string;
+  /** Whether you can download it now: false without download access, once expired, or while unpaid for an EXTERNAL user. */
+  downloadAvailable?: boolean;
 }
 
 /** Response body of `GET /omnicapsule/{id}/files` — file versions grouped by fileKey. */
