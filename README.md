@@ -232,11 +232,11 @@ same file version again.
 
 ### Not paid yet
 
-A billable file version can't be downloaded by EXTERNAL users, nor through
-its public link, until it is paid. Until then `requestDownload()`,
-`download()` and `downloadFile()` throw a `CapsyraApiError` with status 402;
-`isPaymentRequired(err)` checks for it. Users of the capsule's owner or
-managing account and Capsyra admins can still download it, and a DPP
+A billable file version can't be downloaded until it is paid, not by the user
+who uploaded it either; only Capsyra admins can. Until then
+`requestDownload()`, `download()` and `downloadFile()` throw a
+`CapsyraApiError` with status 402; `isPaymentRequired(err)` checks for it. So
+an integration can't upload a file and download it again right away. A DPP
 passport is never held back.
 
 To know before trying, read `downloadAvailable` on the versions that
