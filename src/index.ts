@@ -12,6 +12,7 @@ export {
 export {
   CapsyraApiError,
   CapsyraAuthError,
+  isOtpRefused,
   isPaymentRequired,
 } from './http/errors';
 

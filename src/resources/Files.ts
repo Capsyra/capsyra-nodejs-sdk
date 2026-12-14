@@ -286,14 +286,19 @@ export class FilesResource {
    * Throws a `CapsyraApiError` with status 402 (`isPaymentRequired`) while
    * the version is not paid yet, unless it is a DPP passport or you are a
    * Capsyra admin.
+   *
+   * `options.otpToken` is only checked for human sessions below ADMIN role,
+   * on a private capsule that isn't a DPP capsule.
    */
   async requestDownload(
     omnicapsuleId: number,
     versionId: string,
+    options?: OtpOptions,
   ): Promise<DownloadRequestResult> {
     return this.http.requestJson<DownloadRequestResult>(
       'GET',
       `/omnicapsule/${omnicapsuleId}/files/${versionId}/download`,
+      {headers: otpHeaders(options)},
     );
   }
 
@@ -302,6 +307,8 @@ export class FilesResource {
    * request isn't `ready` yet, and with a 402 (`isPaymentRequired`) like
    * `requestDownload`: a request made before the API added this check doesn't
    * get round it.
+   *
+   * Needs no 2FA code: the API asks for it in `requestDownload()`.
    */
   async download(requestId: number): Promise<DownloadedFile> {
     return this.http.requestBinary(`/d/${requestId}`, {root: true});
@@ -311,13 +318,19 @@ export class FilesResource {
    * Convenience wrapper: requests a download, polls until it's `ready`
    * (or throws on `failed`/`expired`/timeout), then downloads the bytes.
    * Passes on the 402 of an unpaid version (`isPaymentRequired`).
+   * `options.otpToken` is used as in `requestDownload()`; calling this again
+   * after a timeout needs a new code.
    */
   async downloadFile(
     omnicapsuleId: number,
     versionId: string,
-    options?: {pollIntervalMs?: number; timeoutMs?: number},
+    options?: OtpOptions & {pollIntervalMs?: number; timeoutMs?: number},
   ): Promise<DownloadedFile> {
-    const {request} = await this.requestDownload(omnicapsuleId, versionId);
+    const {request} = await this.requestDownload(
+      omnicapsuleId,
+      versionId,
+      options,
+    );
     const ready = await this._waitUntilReady(request, options);
     return this.download(ready.id);
   }

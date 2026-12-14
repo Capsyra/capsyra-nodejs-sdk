@@ -41,6 +41,21 @@ export function isPaymentRequired(
 }
 
 /**
+ * Whether the API refused the request for its 2FA code: none was sent
+ * (`OTP_REQUIRED`), or it was wrong or expired (`OTP_INVALID`). Ask the user
+ * for a new code. A lost login is a 401 too, but without a `code`, and so is
+ * a refused code from an API that doesn't send these codes yet.
+ */
+export function isOtpRefused(
+  err: unknown,
+): err is CapsyraApiError & {readonly code: 'OTP_REQUIRED' | 'OTP_INVALID'} {
+  return (
+    err instanceof CapsyraApiError &&
+    (err.code === 'OTP_REQUIRED' || err.code === 'OTP_INVALID')
+  );
+}
+
+/**
  * Thrown for failures at the `/token` or `/auth` endpoints. Kept distinct from
  * `CapsyraApiError` because the token endpoint's error responses don't reliably
  * carry a meaningful 4xx status (backend quirk — see README "Known backend

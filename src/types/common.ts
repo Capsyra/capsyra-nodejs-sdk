@@ -85,6 +85,8 @@ export interface MessageResult {
  * `client_credentials` (M2M) callers are treated differently per endpoint:
  * - `files.updateExpiry`, `files.deprecate`, `omniCapsules.deprecate`: OTP is
  *   skipped entirely for M2M callers — this option has no effect for them.
+ * - `files.requestDownload`, `files.downloadFile`: the same. Nobody needs an
+ *   OTP for a public capsule or a DPP capsule, private or not.
  * - `users.oauthClients.create`/`delete`: M2M callers are hard-blocked (403)
  *   regardless of this option — provisioning new credentials is restricted
  *   to interactive, 2FA-verified user sessions.

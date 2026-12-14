@@ -226,6 +226,35 @@ const {request} = await client.files.requestDownload(capsule.id!, version.versio
 const file = await client.files.download(request.id);
 ```
 
+On a private capsule, *human* sessions need a 2FA code from the user's
+authenticator app, account owners too; only Capsyra admins don't. Pass
+`{otpToken: '...'}` as the third argument of `downloadFile()` or
+`requestDownload()`. `client_credentials` (M2M) callers, public capsules and
+DPP capsules, private ones too, need none.
+
+- The code is sent only when the download is requested. Polling and
+  `download()` never need one.
+- Every `requestDownload()` or `downloadFile()` call needs a valid code.
+- `downloadFile()` gives up after 60 seconds by default, and calling it again
+  needs a new code. For a large file, raise `timeoutMs`, or call
+  `requestDownload()` and then `download(request.id)` once it is `ready`.
+- A refused code is a `CapsyraApiError` whose `code` says why: `OTP_REQUIRED`
+  (none sent) or `OTP_INVALID` (wrong or expired), both 401.
+  `isOtpRefused(err)` checks for these two. A lost login is a 401 without a
+  `code`, and `OTP_NOT_CONFIGURED` (403) means the user has no 2FA set up.
+- An API from before this check ignores the code.
+
+```ts
+import {isOtpRefused} from 'capsyra-nodejs-sdk';
+
+try {
+  await client.files.downloadFile(capsule.id!, version.versionId, {otpToken});
+} catch (err) {
+  if (!isOtpRefused(err)) throw err;
+  // Ask the user for a new code.
+}
+```
+
 A download request is single-use: once downloaded, its state moves to
 `downloaded` and a fresh `requestDownload()` call is needed to download the
 same file version again.
