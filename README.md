@@ -239,9 +239,21 @@ DPP capsules, private ones too, need none.
   needs a new code. For a large file, raise `timeoutMs`, or call
   `requestDownload()` and then `download(request.id)` once it is `ready`.
 - A refused code is a `CapsyraApiError` whose `code` says why: `OTP_REQUIRED`
-  or `OTP_INVALID` (401), or `OTP_NOT_CONFIGURED` (403) when the user has no
-  2FA set up. A lost login is a 401 without a `code`.
+  (none sent) or `OTP_INVALID` (wrong or expired), both 401.
+  `isOtpRefused(err)` checks for these two. A lost login is a 401 without a
+  `code`, and `OTP_NOT_CONFIGURED` (403) means the user has no 2FA set up.
 - An API from before this check ignores the code.
+
+```ts
+import {isOtpRefused} from 'capsyra-nodejs-sdk';
+
+try {
+  await client.files.downloadFile(capsule.id!, version.versionId, {otpToken});
+} catch (err) {
+  if (!isOtpRefused(err)) throw err;
+  // Ask the user for a new code.
+}
+```
 
 A download request is single-use: once downloaded, its state moves to
 `downloaded` and a fresh `requestDownload()` call is needed to download the

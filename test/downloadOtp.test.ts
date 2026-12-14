@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert';
 import {afterEach, beforeEach, describe, it} from 'node:test';
-import {CapsyraApiError, CapsyraClient} from '../src';
+import {CapsyraApiError, CapsyraClient, isOtpRefused} from '../src';
 
 const CREATE_URL =
   'https://api.example.test/api/omnicapsule/7/files/abc123/download';
@@ -88,10 +88,12 @@ void describe('the 2FA code of a download', () => {
 
     await assert.rejects(
       newClient().files.downloadFile(7, 'abc123', {otpToken: '000000'}),
-      (err: unknown) =>
-        err instanceof CapsyraApiError &&
-        err.status === 401 &&
-        err.code === 'OTP_INVALID',
+      (err: unknown) => {
+        assert.ok(isOtpRefused(err));
+        assert.equal(err.status, 401);
+        assert.equal(err.code, 'OTP_INVALID');
+        return true;
+      },
     );
     assert.deepEqual(sent, [{url: CREATE_URL, otp: '000000'}]);
   });
@@ -110,5 +112,38 @@ void describe('the 2FA code of a download', () => {
       {url: POLL_URL, otp: null},
       {url: FETCH_URL, otp: null},
     ]);
+  });
+});
+
+void describe('isOtpRefused', () => {
+  void it('is true for a missing and for a wrong code', () => {
+    for (const code of ['OTP_REQUIRED', 'OTP_INVALID']) {
+      assert.equal(
+        isOtpRefused(new CapsyraApiError(401, 'Refused', {code})),
+        true,
+        code,
+      );
+    }
+  });
+
+  void it('is false for a lost login, a user without 2FA and plain errors', () => {
+    assert.equal(
+      isOtpRefused(new CapsyraApiError(401, 'Not authenticated.')),
+      false,
+    );
+    assert.equal(
+      isOtpRefused(
+        new CapsyraApiError(403, 'No 2FA', {code: 'OTP_NOT_CONFIGURED'}),
+      ),
+      false,
+    );
+    assert.equal(isOtpRefused(new Error('OTP_INVALID')), false);
+    assert.equal(isOtpRefused({code: 'OTP_INVALID'}), false);
+  });
+
+  void it('keeps another API error typed once ruled out', () => {
+    const err = new CapsyraApiError(403, 'Forbidden');
+    if (isOtpRefused(err)) return assert.fail('a 403 is not a refused code');
+    assert.equal(err.status, 403);
   });
 });
