@@ -71,12 +71,6 @@ void describe('the 2FA code of a download', () => {
     ]);
   });
 
-  void it('is accepted but not sent by download', async () => {
-    await newClient().files.download(12, {otpToken: '123456'});
-
-    assert.deepEqual(sent, [{url: FETCH_URL, otp: null}]);
-  });
-
   void it('is left out when not given', async () => {
     const {files} = newClient();
 

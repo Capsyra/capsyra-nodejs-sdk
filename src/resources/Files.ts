@@ -295,7 +295,7 @@ export class FilesResource {
    * `result.request.id` to `download()` rather than joining it yourself.
    *
    * `options.otpToken` is only checked for human sessions below ADMIN role,
-   * on a private capsule.
+   * on a private capsule, and never for a DPP passport.
    */
   async requestDownload(
     omnicapsuleId: number,
@@ -309,18 +309,8 @@ export class FilesResource {
     );
   }
 
-  /**
-   * Streams the decrypted bytes for a `ready` download request. Fails if the
-   * request isn't `ready` yet.
-   *
-   * `options.otpToken` is accepted but not sent: the API checks the code in
-   * `requestDownload()`.
-   */
-  async download(
-    requestId: number,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    options?: OtpOptions,
-  ): Promise<DownloadedFile> {
+  /** Streams the decrypted bytes for a `ready` download request. Fails if the request isn't `ready` yet. */
+  async download(requestId: number): Promise<DownloadedFile> {
     return this.http.requestBinary(`/d/${requestId}`, {root: true});
   }
 
