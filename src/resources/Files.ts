@@ -327,7 +327,8 @@ export class FilesResource {
   /**
    * Convenience wrapper: requests a download, polls until it's `ready`
    * (or throws on `failed`/`expired`/timeout), then downloads the bytes.
-   * `options.otpToken` is used as in `requestDownload()`.
+   * `options.otpToken` is used as in `requestDownload()`; calling this again
+   * after a timeout needs a new code.
    */
   async downloadFile(
     omnicapsuleId: number,
