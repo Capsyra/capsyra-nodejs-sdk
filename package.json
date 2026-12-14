@@ -27,7 +27,7 @@
     "clean": "gts clean",
     "lint": "gts lint",
     "fix": "gts fix",
-    "test": "npm run clean && npm run compile && node --test dist/test/omniCapsules.test.js dist/test/downloadOtp.test.js",
+    "test": "npm run clean && npm run compile && node --test dist/test/omniCapsules.test.js dist/test/files.test.js dist/test/downloadOtp.test.js",
     "prepare": "npm run compile"
   },
   "devDependencies": {

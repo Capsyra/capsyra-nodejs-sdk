@@ -165,25 +165,14 @@ export class FilesResource {
     return versions;
   }
 
-  /**
-   * The API returns this as a `{fileKey: [version]}` map. In practice the
-   * `versionId` path segment doesn't actually narrow the result server-side
-   * (a confirmed backend quirk — every file version in the capsule comes
-   * back, not just the requested one), so this searches the full map for
-   * the matching `versionId` rather than assuming it's the only entry.
-   */
+  /** `null` when the version doesn't exist, or you can't see its OmniCapsule. */
   async get(
     omnicapsuleId: number,
     versionId: string,
   ): Promise<FileVersion | null> {
-    const result = await this.http.getOrNull<FileVersionsByKey>(
+    return this.http.getOrNull<FileVersion>(
       `/omnicapsule/${omnicapsuleId}/files/${versionId}`,
     );
-    if (!result) return null;
-    const match = Object.values(result)
-      .flat()
-      .find(v => v.versionId === versionId);
-    return match ?? null;
   }
 
   /** Fully replaces the tag list. Use `addTags`/`removeTags` for additive/subtractive edits. */
@@ -294,6 +283,10 @@ export class FilesResource {
    * version. `result.url` is root-relative (e.g. `/d/123`) — pass
    * `result.request.id` to `download()` rather than joining it yourself.
    *
+   * Throws a `CapsyraApiError` with status 402 (`isPaymentRequired`) while
+   * the version is not paid yet, unless it is a DPP passport or you are a
+   * Capsyra admin.
+   *
    * `options.otpToken` is only checked for human sessions below ADMIN role,
    * on a private capsule, and never for a DPP passport.
    */
@@ -309,7 +302,12 @@ export class FilesResource {
     );
   }
 
-  /** Streams the decrypted bytes for a `ready` download request. Fails if the request isn't `ready` yet. */
+  /**
+   * Streams the decrypted bytes for a `ready` download request. Fails if the
+   * request isn't `ready` yet, and with a 402 (`isPaymentRequired`) like
+   * `requestDownload`: a request made before the API added this check doesn't
+   * get round it.
+   */
   async download(requestId: number): Promise<DownloadedFile> {
     return this.http.requestBinary(`/d/${requestId}`, {root: true});
   }
@@ -317,6 +315,7 @@ export class FilesResource {
   /**
    * Convenience wrapper: requests a download, polls until it's `ready`
    * (or throws on `failed`/`expired`/timeout), then downloads the bytes.
+   * Passes on the 402 of an unpaid version (`isPaymentRequired`).
    * `options.otpToken` is used as in `requestDownload()`; calling this again
    * after a timeout needs a new code.
    */

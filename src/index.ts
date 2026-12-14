@@ -9,7 +9,11 @@ export {
   TokenChangeListener,
 } from './auth/types';
 
-export {CapsyraApiError, CapsyraAuthError} from './http/errors';
+export {
+  CapsyraApiError,
+  CapsyraAuthError,
+  isPaymentRequired,
+} from './http/errors';
 
 export {Tags} from './utils/tags';
 export {sha256Hex} from './utils/hash';

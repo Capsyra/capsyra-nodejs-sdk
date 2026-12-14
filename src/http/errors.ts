@@ -30,6 +30,17 @@ export class CapsyraApiError extends Error {
 }
 
 /**
+ * Whether `err` is the API's 402 Payment Required. From the download methods
+ * it means the file version is not paid yet: until it is, only Capsyra admins
+ * can download it.
+ */
+export function isPaymentRequired(
+  err: unknown,
+): err is CapsyraApiError & {readonly status: 402} {
+  return err instanceof CapsyraApiError && err.status === 402;
+}
+
+/**
  * Thrown for failures at the `/token` or `/auth` endpoints. Kept distinct from
  * `CapsyraApiError` because the token endpoint's error responses don't reliably
  * carry a meaningful 4xx status (backend quirk — see README "Known backend

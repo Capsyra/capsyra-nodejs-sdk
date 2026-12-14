@@ -247,6 +247,31 @@ A download request is single-use: once downloaded, its state moves to
 `downloaded` and a fresh `requestDownload()` call is needed to download the
 same file version again.
 
+### Not paid yet
+
+A billable file version can't be downloaded until it is paid, not by the user
+who uploaded it either; only Capsyra admins can. Until then
+`requestDownload()`, `download()` and `downloadFile()` throw a
+`CapsyraApiError` with status 402; `isPaymentRequired(err)` checks for it. So
+an integration can't upload a file and download it again right away. A DPP
+passport is never held back.
+
+To know before trying, read `downloadAvailable` on the versions that
+`list()`, `listFlat()` and `get()` return. It is `false` without download
+access, once the version has expired, or while it waits for payment for you.
+An API from before this check leaves it out, so treat `undefined` as unknown.
+
+```ts
+import {isPaymentRequired} from 'capsyra-nodejs-sdk';
+
+try {
+  await client.files.downloadFile(capsule.id!, version.versionId);
+} catch (err) {
+  if (!isPaymentRequired(err)) throw err;
+  // Not paid yet: try again once it is.
+}
+```
+
 ## Known backend quirks worth knowing about
 
 - `/auth` and `/token` are mounted at the API host root, not under `/api` —
