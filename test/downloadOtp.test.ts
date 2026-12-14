@@ -1,27 +1,20 @@
 import {strict as assert} from 'node:assert';
 import {afterEach, beforeEach, describe, it} from 'node:test';
-import {CapsyraClient} from '../src';
+import {CapsyraApiError, CapsyraClient} from '../src';
 
 const CREATE_URL =
   'https://api.example.test/api/omnicapsule/7/files/abc123/download';
 const POLL_URL = 'https://api.example.test/api/downloadrequest/12';
 const FETCH_URL = 'https://api.example.test/d/12';
 
-const VERIFIED = '2026-12-14T12:00:00.000Z';
-
 const realFetch = globalThis.fetch;
 let sent: Array<{url: string; otp: string | null}>;
+let createReply: () => Response;
 
-function reply(url: string, otp: string | null): Response {
+function reply(url: string): Response {
   switch (url) {
-    case CREATE_URL: {
-      const request = {id: 12, state: 'created'};
-      // As the API does: only set when a code was checked.
-      return Response.json({
-        request: otp ? {...request, otpVerifiedDate: VERIFIED} : request,
-        url: '/d/12',
-      });
-    }
+    case CREATE_URL:
+      return createReply();
     case POLL_URL:
       return Response.json({id: 12, state: 'ready'});
     case FETCH_URL:
@@ -44,11 +37,12 @@ function newClient(): CapsyraClient {
 
 beforeEach(() => {
   sent = [];
+  createReply = () =>
+    Response.json({request: {id: 12, state: 'created'}, url: '/d/12'});
   globalThis.fetch = async (input, init) => {
     const url = String(input);
-    const otp = new Headers(init?.headers).get('X-OTP-Token');
-    sent.push({url, otp});
-    return reply(url, otp);
+    sent.push({url, otp: new Headers(init?.headers).get('X-OTP-Token')});
+    return reply(url);
   };
 });
 
@@ -63,7 +57,6 @@ void describe('the 2FA code of a download', () => {
     });
 
     assert.equal(request.id, 12);
-    assert.equal(request.otpVerifiedDate, VERIFIED);
     assert.deepEqual(sent, [{url: CREATE_URL, otp: '123456'}]);
   });
 
@@ -79,6 +72,28 @@ void describe('the 2FA code of a download', () => {
       {url: POLL_URL, otp: null},
       {url: FETCH_URL, otp: null},
     ]);
+  });
+
+  void it('when refused, makes downloadFile throw the 401 with its code, without polling', async () => {
+    createReply = () =>
+      Response.json(
+        {
+          message: 'Invalid or expired OTP code.',
+          code: 'OTP_INVALID',
+          object: 'otpMiddleware',
+          statusCode: 401,
+        },
+        {status: 401},
+      );
+
+    await assert.rejects(
+      newClient().files.downloadFile(7, 'abc123', {otpToken: '000000'}),
+      (err: unknown) =>
+        err instanceof CapsyraApiError &&
+        err.status === 401 &&
+        err.code === 'OTP_INVALID',
+    );
+    assert.deepEqual(sent, [{url: CREATE_URL, otp: '000000'}]);
   });
 
   void it('is left out when not given', async () => {

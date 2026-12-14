@@ -288,7 +288,7 @@ export class FilesResource {
    * Capsyra admin.
    *
    * `options.otpToken` is only checked for human sessions below ADMIN role,
-   * on a private capsule, and never for a DPP passport.
+   * on a private capsule that isn't a DPP capsule.
    */
   async requestDownload(
     omnicapsuleId: number,
@@ -308,8 +308,7 @@ export class FilesResource {
    * `requestDownload`: a request made before the API added this check doesn't
    * get round it.
    *
-   * A 401 asking for an OTP means the code was checked more than 24 hours
-   * ago, or never: call `requestDownload()` again with a code.
+   * Needs no 2FA code: the API asks for it in `requestDownload()`.
    */
   async download(requestId: number): Promise<DownloadedFile> {
     return this.http.requestBinary(`/d/${requestId}`, {root: true});
