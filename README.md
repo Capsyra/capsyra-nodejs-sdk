@@ -226,15 +226,17 @@ const {request} = await client.files.requestDownload(capsule.id!, version.versio
 const file = await client.files.download(request.id);
 ```
 
-On a private capsule, non-admin *human* sessions need a 2FA code from the
-user's authenticator app: pass `{otpToken: '...'}` as the third argument of
-`downloadFile()` or `requestDownload()`. `client_credentials` (M2M) callers
-and public capsules need none. Neither does a DPP passport, also in a private
-capsule; every other file in a private DPP capsule does.
+On a private capsule, *human* sessions need a 2FA code from the user's
+authenticator app, account owners too; only Capsyra admins don't. Pass
+`{otpToken: '...'}` as the third argument of `downloadFile()` or
+`requestDownload()`. `client_credentials` (M2M) callers and public capsules
+need none. Neither does a DPP passport, also in a private capsule; every other
+file in a private DPP capsule does.
 
 - The code is sent only when the download is requested; fetching that download
-  then needs none for 24 hours. After that, call `requestDownload()` again with
-  a new code, which renews the same open request.
+  then needs none for 24 hours, counted from the request's `otpVerifiedDate`.
+  After that, call `requestDownload()` again with a new code, which renews the
+  same open request.
 - Every `requestDownload()` or `downloadFile()` call needs a valid code.
 - `downloadFile()` gives up after 60 seconds by default, and calling it again
   needs a new code. For a large file, raise `timeoutMs`, or call

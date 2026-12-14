@@ -17,6 +17,8 @@ export interface DownloadRequest {
   completionDate?: string;
   downloadDate?: string;
   expirationDate?: string;
+  /** When the caller's 2FA code was checked. Unset when none was needed. */
+  otpVerifiedDate?: string;
   creator?: UserBasic;
   modifiedBy?: UserBasic;
   createdDate?: string;

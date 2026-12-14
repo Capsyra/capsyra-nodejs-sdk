@@ -7,13 +7,21 @@ const CREATE_URL =
 const POLL_URL = 'https://api.example.test/api/downloadrequest/12';
 const FETCH_URL = 'https://api.example.test/d/12';
 
+const VERIFIED = '2026-12-14T12:00:00.000Z';
+
 const realFetch = globalThis.fetch;
 let sent: Array<{url: string; otp: string | null}>;
 
-function reply(url: string): Response {
+function reply(url: string, otp: string | null): Response {
   switch (url) {
-    case CREATE_URL:
-      return Response.json({request: {id: 12, state: 'created'}, url: '/d/12'});
+    case CREATE_URL: {
+      const request = {id: 12, state: 'created'};
+      // As the API does: only set when a code was checked.
+      return Response.json({
+        request: otp ? {...request, otpVerifiedDate: VERIFIED} : request,
+        url: '/d/12',
+      });
+    }
     case POLL_URL:
       return Response.json({id: 12, state: 'ready'});
     case FETCH_URL:
@@ -38,8 +46,9 @@ beforeEach(() => {
   sent = [];
   globalThis.fetch = async (input, init) => {
     const url = String(input);
-    sent.push({url, otp: new Headers(init?.headers).get('X-OTP-Token')});
-    return reply(url);
+    const otp = new Headers(init?.headers).get('X-OTP-Token');
+    sent.push({url, otp});
+    return reply(url, otp);
   };
 });
 
@@ -54,6 +63,7 @@ void describe('the 2FA code of a download', () => {
     });
 
     assert.equal(request.id, 12);
+    assert.equal(request.otpVerifiedDate, VERIFIED);
     assert.deepEqual(sent, [{url: CREATE_URL, otp: '123456'}]);
   });
 

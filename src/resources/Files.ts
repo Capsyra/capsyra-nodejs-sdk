@@ -307,6 +307,9 @@ export class FilesResource {
    * request isn't `ready` yet, and with a 402 (`isPaymentRequired`) like
    * `requestDownload`: a request made before the API added this check doesn't
    * get round it.
+   *
+   * A 401 asking for an OTP means the code was checked more than 24 hours
+   * ago, or never: call `requestDownload()` again with a code.
    */
   async download(requestId: number): Promise<DownloadedFile> {
     return this.http.requestBinary(`/d/${requestId}`, {root: true});
