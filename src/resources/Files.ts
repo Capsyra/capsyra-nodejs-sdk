@@ -293,32 +293,52 @@ export class FilesResource {
    * Creates (or reuses an existing in-flight) download request for this file
    * version. `result.url` is root-relative (e.g. `/d/123`) — pass
    * `result.request.id` to `download()` rather than joining it yourself.
+   *
+   * `options.otpToken` is only checked for human sessions below ADMIN role,
+   * on a private capsule.
    */
   async requestDownload(
     omnicapsuleId: number,
     versionId: string,
+    options?: OtpOptions,
   ): Promise<DownloadRequestResult> {
     return this.http.requestJson<DownloadRequestResult>(
       'GET',
       `/omnicapsule/${omnicapsuleId}/files/${versionId}/download`,
+      {headers: otpHeaders(options)},
     );
   }
 
-  /** Streams the decrypted bytes for a `ready` download request. Fails if the request isn't `ready` yet. */
-  async download(requestId: number): Promise<DownloadedFile> {
+  /**
+   * Streams the decrypted bytes for a `ready` download request. Fails if the
+   * request isn't `ready` yet.
+   *
+   * `options.otpToken` is accepted but not sent: the API checks the code in
+   * `requestDownload()`.
+   */
+  async download(
+    requestId: number,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    options?: OtpOptions,
+  ): Promise<DownloadedFile> {
     return this.http.requestBinary(`/d/${requestId}`, {root: true});
   }
 
   /**
    * Convenience wrapper: requests a download, polls until it's `ready`
    * (or throws on `failed`/`expired`/timeout), then downloads the bytes.
+   * `options.otpToken` is used as in `requestDownload()`.
    */
   async downloadFile(
     omnicapsuleId: number,
     versionId: string,
-    options?: {pollIntervalMs?: number; timeoutMs?: number},
+    options?: OtpOptions & {pollIntervalMs?: number; timeoutMs?: number},
   ): Promise<DownloadedFile> {
-    const {request} = await this.requestDownload(omnicapsuleId, versionId);
+    const {request} = await this.requestDownload(
+      omnicapsuleId,
+      versionId,
+      options,
+    );
     const ready = await this._waitUntilReady(request, options);
     return this.download(ready.id);
   }

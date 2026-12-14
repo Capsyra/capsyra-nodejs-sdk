@@ -226,6 +226,14 @@ const {request} = await client.files.requestDownload(capsule.id!, version.versio
 const file = await client.files.download(request.id);
 ```
 
+On a private capsule, non-admin *human* sessions need a 2FA code from the
+user's authenticator app: pass `{otpToken: '...'}` as the third argument of
+`downloadFile()` or `requestDownload()`. `client_credentials` (M2M) callers
+and public capsules need none. The code is sent only when the download is
+requested; fetching the file then needs none for 24 hours. Without a valid
+code the API answers 401, and 403 when the user has no 2FA set up. An API from
+before this check ignores the code.
+
 A download request is single-use: once downloaded, its state moves to
 `downloaded` and a fresh `requestDownload()` call is needed to download the
 same file version again.
