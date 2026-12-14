@@ -165,25 +165,14 @@ export class FilesResource {
     return versions;
   }
 
-  /**
-   * The API returns this as a `{fileKey: [version]}` map. In practice the
-   * `versionId` path segment doesn't actually narrow the result server-side
-   * (a confirmed backend quirk — every file version in the capsule comes
-   * back, not just the requested one), so this searches the full map for
-   * the matching `versionId` rather than assuming it's the only entry.
-   */
+  /** `null` when the version doesn't exist, or you can't see its OmniCapsule. */
   async get(
     omnicapsuleId: number,
     versionId: string,
   ): Promise<FileVersion | null> {
-    const result = await this.http.getOrNull<FileVersionsByKey>(
+    return this.http.getOrNull<FileVersion>(
       `/omnicapsule/${omnicapsuleId}/files/${versionId}`,
     );
-    if (!result) return null;
-    const match = Object.values(result)
-      .flat()
-      .find(v => v.versionId === versionId);
-    return match ?? null;
   }
 
   /** Fully replaces the tag list. Use `addTags`/`removeTags` for additive/subtractive edits. */
