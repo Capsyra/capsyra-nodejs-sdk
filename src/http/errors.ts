@@ -34,7 +34,9 @@ export class CapsyraApiError extends Error {
  * it means the file version is not paid yet: until it is, only Capsyra admins
  * can download it.
  */
-export function isPaymentRequired(err: unknown): err is CapsyraApiError {
+export function isPaymentRequired(
+  err: unknown,
+): err is CapsyraApiError & {readonly status: 402} {
   return err instanceof CapsyraApiError && err.status === 402;
 }
 

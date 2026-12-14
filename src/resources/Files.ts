@@ -284,7 +284,8 @@ export class FilesResource {
    * `result.request.id` to `download()` rather than joining it yourself.
    *
    * Throws a `CapsyraApiError` with status 402 (`isPaymentRequired`) while
-   * the version is not paid yet, unless you are a Capsyra admin.
+   * the version is not paid yet, unless it is a DPP passport or you are a
+   * Capsyra admin.
    */
   async requestDownload(
     omnicapsuleId: number,

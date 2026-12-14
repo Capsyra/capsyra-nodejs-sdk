@@ -102,4 +102,10 @@ void describe('isPaymentRequired', () => {
     assert.equal(isPaymentRequired(new Error('402')), false);
     assert.equal(isPaymentRequired({status: 402}), false);
   });
+
+  void it('keeps another API error typed once ruled out', () => {
+    const err = new CapsyraApiError(403, 'Forbidden');
+    if (isPaymentRequired(err)) return assert.fail('a 403 is not a 402');
+    assert.equal(err.status, 403);
+  });
 });

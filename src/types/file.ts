@@ -29,7 +29,11 @@ export interface FileVersion {
   modifiedBy?: UserBasic;
   createdDate?: string;
   modifiedDate?: string;
-  /** Whether you can download it now: false without download access, once expired, or while unpaid unless you are a Capsyra admin. */
+  /**
+   * Whether you can download it now: false without download access, once expired,
+   * or while unpaid unless you are a Capsyra admin. A DPP passport is never held
+   * back for payment. Only set by `files.list()`, `listFlat()` and `get()`.
+   */
   downloadAvailable?: boolean;
 }
 
