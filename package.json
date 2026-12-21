@@ -1,6 +1,6 @@
 {
   "name": "capsyra-nodejs-sdk",
-  "version": "0.2.1",
+  "version": "1.3.0",
   "description": "Node.js SDK for the Capsyra REST API — OAuth2 login, OmniCapsules, file upload/download and tag management.",
   "homepage": "https://github.com/ideahouse-be/capsyra-nodejs-sdk#readme",
   "bugs": {
